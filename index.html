@@ -21,7 +21,7 @@
 <section class="card" id="card"><div class="category" id="category"></div><div class="prompt-label" id="prompt"></div><h2 class="term" id="term"></h2><input class="answer" id="answer" type="text" placeholder="Type your answer..." autocomplete="off"><div class="feedback" id="feedback" aria-live="polite"></div></section>
 <div class="hint-row"><button class="hint-button" id="hintBtn" title="Show hint" aria-label="Show hint">💡</button></div><div class="hint-text" id="hintText"></div>
 <div class="actions"><button class="secondary" id="skip">Skip</button><button class="primary" id="submit">Check answer ↵</button></div>
-<div class="hint">Press Enter to check. Press Enter again to continue. Skipped questions are included in your review.</div>
+<div class="hint">Answers are checked by meaning and accepted variations, not exact wording. Press Enter to check; press Enter again to continue.</div>
 </main>
 <script>
 /* Each card: category, prompt, displayed term/question, accepted answers, canonical answer, broad hint */
@@ -129,7 +129,25 @@ let index=0, checked=false, score=0, records=[];
 const $=id=>document.getElementById(id);
 const card=$("card"), category=$("category"), prompt=$("prompt"), term=$("term"), answer=$("answer"), feedback=$("feedback"), counter=$("counter"), progress=$("progress"), submit=$("submit"), skip=$("skip"), hintBtn=$("hintBtn"), hintText=$("hintText");
 const norm=s=>s.toLowerCase().replace(/[.,!?;:()]/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
-function matches(value, accepted){const v=norm(value);return accepted.some(a=>{const n=norm(a);return v===n || (v.length>5 && n.length>5 && (v.includes(n)||n.includes(v)));});}
+// Normalize common equivalent forms before checking the answer.
+const synonyms={genitalia:"genital",genitals:"genital",genitals:"genital",hipbones:"hipbone",buttocks:"buttock",eyes:"eye",ribs:"rib",toes:"toe",fingers:"finger",knees:"knee",bones:"bone",muscles:"muscle",vessels:"vessel",organs:"organ"};
+const ignored=new Set(["a","an","the","of","to","and","or","is","are","in","on","at","for","from","with","by","this","that","part","body","your"]);
+function tokens(s){return norm(s).split(" ").filter(w=>w&&!ignored.has(w)).map(w=>synonyms[w]||w);}
+function matches(value, accepted){
+ const v=norm(value); if(!v)return false;
+ return accepted.some(a=>{
+  const n=norm(a); if(v===n || (v.length>5 && n.length>5 && (v.includes(n)||n.includes(v))))return true;
+  const vt=tokens(value), nt=tokens(a); if(!vt.length||!nt.length)return false;
+  const set=new Set(vt);
+  // A one-word answer key may appear inside a longer but still valid answer,
+  // e.g. "skull/head" contains the accepted anatomical meaning "head".
+  if(nt.length===1 && set.has(nt[0])) return true;
+  const overlap=nt.filter(w=>set.has(w)).length;
+  // Allow natural wording differences while requiring most key concepts from the answer key.
+  const coverage=overlap/nt.length;
+  return nt.length>=2 && coverage>=0.75;
+ });
+}
 function render(){
  if(index>=cards.length){finish();return}
  const c=cards[index]; category.textContent=c[0];prompt.textContent=c[1];term.textContent=c[2];answer.value="";answer.disabled=false;answer.placeholder="Type your answer...";feedback.textContent="";card.className="card";checked=false;
