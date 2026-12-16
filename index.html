@@ -134,6 +134,8 @@ const compact=s=>norm(s).replace(/\s/g,"");
 // Normalize common equivalent forms before checking the answer.
 const synonyms={genitalia:"genital",genitals:"genital",hipbones:"hipbone",buttocks:"buttock",eyes:"eye",ribs:"rib",toes:"toe",fingers:"finger",knees:"knee",bones:"bone",muscles:"muscle",vessels:"vessel",organs:"organ"};
 const ignored=new Set(["a","an","the","of","to","and","or","is","are","in","on","at","for","from","with","by","this","that","part","body","your"]);
+const semanticAliases={"Cephalic":["head","skull","head skull"],"Cervical":["neck","around the neck"],"Frontal":["forehead","front of head"],"Perineal":["area between anus and external genitalia","between anus and external genitalia"]};
+const answerCache=new Map(), pendingAnswers=new Map();
 function tokens(s){return norm(s).split(" ").filter(w=>w&&!ignored.has(w)).map(w=>synonyms[w]||w);}
 
 // Levenshtein distance allows small spelling mistakes, e.g. "nosw" -> "nose".
@@ -158,6 +160,8 @@ function closeWord(a,b){
 }
 function matches(value, accepted){
  const v=norm(value); if(!v)return false;
+ // Do not give local credit to a negated phrase just because it contains a key term.
+ if(/\b(not|no|never|isnt|arent|cannot|cant|without)\b/.test(v))return false;
  return accepted.some(a=>{
   const n=norm(a);
   if(v===n || compact(value)===compact(a))return true;
@@ -170,6 +174,8 @@ function matches(value, accepted){
   return nt.length>=2 && coverage>=0.75;
  });
 }
+function localMatch(value,c){return matches(value,[...c[3],...(semanticAliases[c[2]]||[])]);}
+function cacheKey(c,value){return [c[0],c[1],c[2],norm(value)].join("|");}
 function render(){
  if(index>=cards.length){finish();return}
  const c=cards[index]; checking=false;submit.disabled=false;skip.disabled=false; $("checkMode").textContent="AI meaning check · Press Enter to check; press Enter again to continue."; category.textContent=c[0];prompt.textContent=c[1];term.textContent=c[2];answer.value="";answer.disabled=false;answer.placeholder="Type your answer...";feedback.textContent="";card.className="card";checked=false;
@@ -187,9 +193,18 @@ async function check(){
  skip.disabled=true;
  submit.textContent="Checking…";
  feedback.textContent="Checking your answer with AI…";
- let ok=false, result=null, method="AI";
+ let ok=false, result=null, method="AI", status="";
+ const localCorrect=localMatch(value,c);
+ if(localCorrect){
+  ok=true;method="Local Match";status="Correct — Local Match";
+  result={explanation:"Your answer matches an accepted anatomical meaning."};
+ } else {
  try{
-  const response=await fetch("/api/check-answer",{
+  const key=cacheKey(c,value);
+  let payload=answerCache.get(key);
+  if(!payload){
+   let request=pendingAnswers.get(key);
+   if(!request){request=fetch("/api/check-answer",{
    method:"POST",
    headers:{"Content-Type":"application/json"},
    body:JSON.stringify({
@@ -200,17 +215,19 @@ async function check(){
     acceptedAnswers:c[3],
     studentAnswer:value
    })
-  });
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(payload.error||"AI checker is unavailable.");
-  if(typeof payload.correct!=="boolean")throw new Error("AI returned an invalid result.");
+   ,signal:AbortSignal.timeout(5000)}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"AI checker is unavailable.");return data;});pendingAnswers.set(key,request);request.then(()=>pendingAnswers.delete(key),()=>pendingAnswers.delete(key));}
+   payload=await request;answerCache.set(key,payload);
+  }
+  if(typeof payload.isCorrect!=="boolean")throw new Error("AI returned an invalid result.");
   result=payload;
-  ok=payload.correct;
+  ok=payload.isCorrect;method="AI Verified";status=ok?"Correct — AI Verified":"Incorrect — AI Verified";
  }catch(error){
   // Keep the quiz usable if the API is not configured or temporarily unavailable.
-  method="Built-in fallback";
-  ok=matches(value,c[3]);
-  result={feedback:ok?"Your answer matches an accepted answer variation.":"The AI checker is unavailable, so this was checked using the built-in answer rules."};
+  method="AI Unavailable — Local Fallback";
+  ok=false;
+  result={explanation:"Gemini could not verify this answer. Please try a clearer anatomical description."};
+  status="AI Unavailable — Local Fallback";
+ }
  }
  checked=true;
  checking=false;
@@ -219,13 +236,13 @@ async function check(){
  records.push({category:c[0],question:c[2],given:value,correct:c[4],ok,skipped:false,method});
  if(ok)score++;
  card.classList.add(ok?"correct":"wrong");
- const prefix=ok?"✓ Correct! ":"✕ Not quite. Correct answer: "+c[4]+". ";
- feedback.textContent=prefix+(result.feedback||"");
+ const prefix=(ok?"✓ ":"✕ ")+status+". ";
+ feedback.textContent=prefix+(result.explanation||result.correctedAnswer||"")+(ok?"":" Correct answer: "+c[4]+".");
  submit.textContent=index===cards.length-1?"See review →":"Next card →";
  hintBtn.style.visibility="hidden";
  hintText.classList.remove("show");
  answer.disabled=true;
- $("checkMode").textContent=method==="AI"?"Checked by Gemini AI · Meaning-based evaluation":"AI unavailable · Used built-in answer matching";
+ $("checkMode").textContent=method;
 }
 function skipCard(){if(checked){index++;render();return}const c=cards[index];records.push({category:c[0],question:c[2],given:"— Skipped —",correct:c[4],ok:false,skipped:true});index++;render();}
 function finish(){

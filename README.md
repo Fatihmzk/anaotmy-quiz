@@ -28,7 +28,7 @@ anatomy-ai-quiz/
    - Name: `GEMINI_API_KEY`
    - Value: your Gemini API key
 
-5. Optional: add `GEMINI_MODEL` with a model ID available to your Google AI Studio project. The default in this project is `gemini-3.8-flash`.
+5. Optional: add `GEMINI_MODEL` with a model ID available to your Google AI Studio project. The default is `gemini-3.5-flash-lite`.
 6. Redeploy after adding environment variables.
 
 The static site is served from `index.html`; Vercel automatically exposes `api/check-answer.js` at `/api/check-answer`. No framework or npm dependencies are required.
@@ -43,7 +43,8 @@ The answer should be evaluated by Gemini based on anatomical meaning, not exact 
 
 ## Notes
 
-- The AI checker runs only when the site is hosted on Vercel. Opening `index.html` directly as a `file://` page will not provide the `/api/check-answer` endpoint.
-- If the API is unavailable or not configured, the quiz falls back to its built-in answer matching and labels that result.
+- Clear accepted matches and common anatomical synonyms are checked locally. Uncertain answers use `/api/check-answer`; the server calls Gemini with a five-second timeout and returns structured JSON. The browser caches evaluated question-answer pairs and shares pending requests.
+- The API checker runs when hosted on Vercel. Opening `index.html` directly as a `file://` page does not provide `/api/check-answer`.
+- If the API is unavailable or not configured, the quiz reports `AI Unavailable — Local Fallback` and leaves uncertain answers uncredited.
 - Gemini API usage may be subject to free-tier quotas, rate limits, and pricing. Check your Google AI Studio project limits.
 - For a public deployment, consider adding rate limiting if the endpoint will be used by many people.
