@@ -21,7 +21,7 @@
 <section class="card" id="card"><div class="category" id="category"></div><div class="prompt-label" id="prompt"></div><h2 class="term" id="term"></h2><input class="answer" id="answer" type="text" placeholder="Type your answer..." autocomplete="off"><div class="feedback" id="feedback" aria-live="polite"></div></section>
 <div class="hint-row"><button class="hint-button" id="hintBtn" title="Show hint" aria-label="Show hint">💡</button></div><div class="hint-text" id="hintText"></div>
 <div class="actions"><button class="secondary" id="skip">Skip</button><button class="primary" id="submit">Check answer ↵</button></div>
-<div class="hint">Answers are checked by meaning and accepted variations, not exact wording. Press Enter to check; press Enter again to continue.</div>
+<div class="hint" id="checkMode">AI meaning check · Press Enter to check; press Enter again to continue.</div>
 </main>
 <script>
 /* Each card: category, prompt, displayed term/question, accepted answers, canonical answer, broad hint */
@@ -47,7 +47,7 @@ const cards = [
 ["Abdomen","What does this anatomical term mean?","Inguinal",["bend of hip","groin"],"Bend of hip","This is where the lower abdomen meets the thigh."],
 ["Abdomen","What does this anatomical term mean?","Lumbar",["lower back"],"Lower back","Think of the back region between the ribs and pelvis."],
 ["Abdomen","What does this anatomical term mean?","Pelvic",["area between hipbones","pelvis"],"Area between hipbones","This region is associated with the hip bones."],
-["Abdomen","What does this anatomical term mean?","Perineal",["area between anus and external genitalia","perineum"],"Area between anus and external genitalia","This is a region of the pelvic floor."],
+["Abdomen","What does this anatomical term mean?","Perineal",["area between anus and external genitalia","area between anus and genitalia","between anus and genitalia","anus and genitalia","perineum"],"Area between anus and external genitalia","This is a region of the pelvic floor."],
 ["Abdomen","What does this anatomical term mean?","Pubic",["genitals","pubis"],"Genitals","This term refers to the anterior pelvic region."],
 ["Abdomen","What does this anatomical term mean?","Sacral",["end of vertebral column","sacrum"],"End of vertebral column","Think of the base of the spine."],
 ["Upper extremity","What does this anatomical term mean?","Antebrachial",["forearm"],"Forearm","This part of the upper limb lies between elbow and wrist."],
@@ -125,7 +125,7 @@ const cards = [
 ["Eleven body systems","What is the main function of this system?","Reproductive system",["production of sperm and egg","transfer of sperm to female system","where development occurs","production of sperm and egg and development"],"Production of sperm and egg; transfer of sperm to female system where development occurs","Think of reproduction and development."]
 ];
 
-let index=0, checked=false, score=0, records=[];
+let index=0, checked=false, checking=false, score=0, records=[];
 const $=id=>document.getElementById(id);
 const card=$("card"), category=$("category"), prompt=$("prompt"), term=$("term"), answer=$("answer"), feedback=$("feedback"), counter=$("counter"), progress=$("progress"), submit=$("submit"), skip=$("skip"), hintBtn=$("hintBtn"), hintText=$("hintText");
 const norm=s=>s.toLowerCase().replace(/[.,!?;:()]/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
@@ -150,17 +150,60 @@ function matches(value, accepted){
 }
 function render(){
  if(index>=cards.length){finish();return}
- const c=cards[index]; category.textContent=c[0];prompt.textContent=c[1];term.textContent=c[2];answer.value="";answer.disabled=false;answer.placeholder="Type your answer...";feedback.textContent="";card.className="card";checked=false;
+ const c=cards[index]; checking=false;submit.disabled=false;skip.disabled=false; $("checkMode").textContent="AI meaning check · Press Enter to check; press Enter again to continue."; category.textContent=c[0];prompt.textContent=c[1];term.textContent=c[2];answer.value="";answer.disabled=false;answer.placeholder="Type your answer...";feedback.textContent="";card.className="card";checked=false;
  counter.textContent=`${String(index+1).padStart(2,"0")} / ${cards.length}`;progress.style.width=`${index/cards.length*100}%`;submit.textContent="Check answer ↵";
  hintText.textContent="";hintText.classList.remove("show");hintBtn.style.visibility="visible";answer.focus();
 }
-function check(){
+async function check(){
  if(checked){index++;render();return}
  const value=answer.value.trim();if(!value){feedback.textContent="Please type an answer first.";answer.focus();return}
- const c=cards[index],ok=matches(value,c[3]);checked=true;answer.disabled=true;
- records.push({category:c[0],question:c[2],given:value,correct:c[4],ok,skipped:false});if(ok)score++;
- card.classList.add(ok?"correct":"wrong");feedback.textContent=ok?"✓ Correct!":"✕ Not quite. Correct answer: "+c[4];
- submit.textContent=index===cards.length-1?"See review →":"Next card →";hintBtn.style.visibility="hidden";hintText.classList.remove("show");
+ if(checking)return;
+ const c=cards[index];
+ checking=true;
+ answer.disabled=true;
+ submit.disabled=true;
+ skip.disabled=true;
+ submit.textContent="Checking…";
+ feedback.textContent="Checking your answer with AI…";
+ let ok=false, result=null, method="AI";
+ try{
+  const response=await fetch("/api/check-answer",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    category:c[0],
+    prompt:c[1],
+    term:c[2],
+    expectedAnswer:c[4],
+    acceptedAnswers:c[3],
+    studentAnswer:value
+   })
+  });
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload.error||"AI checker is unavailable.");
+  if(typeof payload.correct!=="boolean")throw new Error("AI returned an invalid result.");
+  result=payload;
+  ok=payload.correct;
+ }catch(error){
+  // Keep the quiz usable if the API is not configured or temporarily unavailable.
+  method="Built-in fallback";
+  ok=matches(value,c[3]);
+  result={feedback:ok?"Your answer matches an accepted answer variation.":"The AI checker is unavailable, so this was checked using the built-in answer rules."};
+ }
+ checked=true;
+ checking=false;
+ submit.disabled=false;
+ skip.disabled=false;
+ records.push({category:c[0],question:c[2],given:value,correct:c[4],ok,skipped:false,method});
+ if(ok)score++;
+ card.classList.add(ok?"correct":"wrong");
+ const prefix=ok?"✓ Correct! ":"✕ Not quite. Correct answer: "+c[4]+". ";
+ feedback.textContent=prefix+(result.feedback||"");
+ submit.textContent=index===cards.length-1?"See review →":"Next card →";
+ hintBtn.style.visibility="hidden";
+ hintText.classList.remove("show");
+ answer.disabled=true;
+ $("checkMode").textContent=method==="AI"?"Checked by Gemini AI · Meaning-based evaluation":"AI unavailable · Used built-in answer matching";
 }
 function skipCard(){if(checked){index++;render();return}const c=cards[index];records.push({category:c[0],question:c[2],given:"— Skipped —",correct:c[4],ok:false,skipped:true});index++;render();}
 function finish(){
@@ -168,7 +211,7 @@ function finish(){
  const pct=Math.round(score/cards.length*100);
  card.className="card summary";
  card.innerHTML=`<h2>Quiz complete!</h2><p class="muted">Your final score</p><div class="score">${score} / ${cards.length}</div><p><strong>${pct}% correct</strong> · ${cards.length-score} to review</p><div class="review"><h3>Answer review</h3><div class="review-list" id="reviewList"></div></div><div class="summary-actions"><button class="primary" id="restart">Try again ↻</button></div>`;
- $("reviewList").innerHTML=records.map((r,i)=>`<div class="review-item"><strong>${i+1}. ${escapeHtml(r.question)} <span class="tag ${r.ok?"good":"bad"}">${r.skipped?"SKIPPED":r.ok?"CORRECT":"INCORRECT"}</span></strong><span class="muted">${escapeHtml(r.category)}</span><br>Your answer: ${escapeHtml(r.given)}<br><strong>Correct answer: ${escapeHtml(r.correct)}</strong></div>`).join("");
+ $("reviewList").innerHTML=records.map((r,i)=>`<div class="review-item"><strong>${i+1}. ${escapeHtml(r.question)} <span class="tag ${r.ok?"good":"bad"}">${r.skipped?"SKIPPED":r.ok?"CORRECT":"INCORRECT"}</span></strong><span class="muted">${escapeHtml(r.category)}</span><br>Your answer: ${escapeHtml(r.given)}<br><strong>Correct answer: ${escapeHtml(r.correct)}</strong><br><span class="muted">Checked with: ${escapeHtml(r.method||"Built-in rules")}</span></div>`).join("");
  $("restart").addEventListener("click",()=>{index=0;score=0;records=[];location.reload();});
  $("hintBtn").style.visibility="hidden";$("hintText").classList.remove("show");document.querySelector(".actions").style.display="none";document.querySelector(".hint").textContent="Review your answers above, then try again to improve your score.";
 }
