@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anatomy Flashcard Quiz</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:26px 16px;display:grid;place-items:center;background:#f4f5f7;color:#20242b;font-family:Arial,Helvetica,sans-serif}.app{width:min(100%,680px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;color:#737b87;text-transform:uppercase}h1{margin:7px 0 0;font-size:clamp(25px,5vw,34px);letter-spacing:-.04em}.counter{font-size:14px;color:#68717d;font-weight:700;white-space:nowrap}
+.track{height:7px;background:#e2e5e9;border-radius:99px;overflow:hidden;margin-bottom:20px}.fill{height:100%;width:0;background:#343b46;transition:width .25s}
+.card{background:#fff;border:2px solid #e7e9ed;border-radius:22px;padding:clamp(23px,6vw,42px);min-height:330px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 14px 40px rgba(25,32,44,.06);transition:.2s}.card.correct{border-color:#26a269;background:#f0fbf5}.card.wrong{border-color:#df5252;background:#fff4f3}
+.category{display:inline-block;align-self:flex-start;padding:7px 11px;border-radius:7px;background:#eee7ff;color:#6944a8;font-size:12px;font-weight:700;margin-bottom:24px}.prompt-label{color:#7b838e;font-size:13px;margin-bottom:9px}.term{font-size:clamp(29px,7vw,47px);font-weight:800;letter-spacing:-.045em;line-height:1.1;margin:0 0 25px;overflow-wrap:anywhere}.answer{width:100%;border:1.5px solid #d9dde3;border-radius:12px;padding:15px 16px;font-size:16px;outline:none;background:white}.answer:focus{border-color:#596575;box-shadow:0 0 0 3px rgba(89,101,117,.12)}.answer:disabled{color:#333;opacity:1}
+.feedback{min-height:24px;margin-top:14px;font-size:14px;line-height:1.5;font-weight:700}.correct .feedback{color:#18794e}.wrong .feedback{color:#bd3434}
+.hint-row{display:flex;justify-content:flex-end;margin-top:12px;min-height:38px}.hint-button{border:1px solid #e2e5e9;background:#fff;color:#4e5865;border-radius:10px;padding:7px 11px;font-size:20px;cursor:pointer}.hint-button:hover{background:#f2f4f6}.hint-text{display:none;margin-top:9px;padding:11px 13px;background:#f0f1f3;border-radius:10px;color:#59616c;font-size:13px;line-height:1.5}.hint-text.show{display:block}
+.actions{display:flex;gap:10px;margin-top:16px}button{border:0;border-radius:12px;padding:14px 18px;font-size:15px;font-weight:700;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.primary{flex:1;background:#252b34;color:white}.secondary{background:#e8ebef;color:#343b46}.hint{color:#858d98;font-size:12px;text-align:center;margin-top:17px}
+.summary h2{font-size:32px;margin:0 0 8px}.score{font-size:56px;font-weight:800;letter-spacing:-.05em;margin:14px 0}.review{margin-top:22px}.review h3{margin:0 0 12px}.review-item{padding:13px 0;border-top:1px solid #e7e9ed;font-size:14px;line-height:1.5}.review-item strong{display:block;font-size:15px;margin-bottom:3px}.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;margin-left:6px}.tag.good{background:#dcf6e8;color:#18794e}.tag.bad{background:#ffe1df;color:#b83232}.muted{color:#737b87}.review-list{max-height:420px;overflow:auto;padding-right:5px}.summary-actions{display:flex;gap:10px;margin-top:18px}
+@media(max-width:420px){.top{align-items:flex-start}.counter{padding-top:5px}.actions button{padding:13px 12px}}
+</style></head>
+<body><main class="app">
+<header class="top"><div><div class="eyebrow">Anatomy • Study mode</div><h1>Flashcard Quiz</h1></div><div class="counter" id="counter">01 / 91</div></header>
+<div class="track"><div class="fill" id="progress"></div></div>
+<section class="card" id="card"><div class="category" id="category"></div><div class="prompt-label" id="prompt"></div><h2 class="term" id="term"></h2><input class="answer" id="answer" type="text" placeholder="Type your answer..." autocomplete="off"><div class="feedback" id="feedback" aria-live="polite"></div></section>
+<div class="hint-row"><button class="hint-button" id="hintBtn" title="Show hint" aria-label="Show hint">💡</button></div><div class="hint-text" id="hintText"></div>
+<div class="actions"><button class="secondary" id="skip">Skip</button><button class="primary" id="submit">Check answer ↵</button></div>
+<div class="hint">Press Enter to check. Press Enter again to continue. Skipped questions are included in your review.</div>
+</main>
+<script>
+/* Each card: category, prompt, displayed term/question, accepted answers, canonical answer, broad hint */
+const cards = [
+["Head and neck","What does this anatomical term mean?","Cephalic",["head"],"Head","Think of the general body region."],
+["Head and neck","What does this anatomical term mean?","Cervical",["neck"],"Neck","This region connects the head and trunk."],
+["Head and neck","What does this anatomical term mean?","Cranial",["skull"],"Skull","Think of the bony structure around the brain."],
+["Head and neck","What does this anatomical term mean?","Frontal",["forehead"],"Forehead","This is on the front of the head."],
+["Head and neck","What does this anatomical term mean?","Nasal",["nose"],"Nose","It is part of the face."],
+["Head and neck","What does this anatomical term mean?","Occipital",["base of skull","back of skull"],"Base of skull","Think about the rear part of the head."],
+["Head and neck","What does this anatomical term mean?","Oral",["mouth"],"Mouth","This is used for eating and speaking."],
+["Head and neck","What does this anatomical term mean?","Orbital / ocular",["eyes","eye"],"Eyes","This term relates to vision."],
+["Thorax","What does this anatomical term mean?","Axillary",["armpit","underarm"],"Armpit","This is where the arm meets the side of the chest."],
+["Thorax","What does this anatomical term mean?","Costal",["ribs","rib"],"Ribs","These bones protect organs in the chest."],
+["Thorax","What does this anatomical term mean?","Deltoid",["shoulder"],"Shoulder","Think of the upper lateral area where the arm attaches."],
+["Thorax","What does this anatomical term mean?","Mammary",["breast"],"Breast","This is a chest region."],
+["Thorax","What does this anatomical term mean?","Pectoral",["chest"],"Chest","This is the front of the thorax."],
+["Thorax","What does this anatomical term mean?","Scapular",["shoulder blade"],"Shoulder blade","Think of the flat bone on the upper back."],
+["Thorax","What does this anatomical term mean?","Sternal",["breastbone","sternum"],"Breastbone","This bone is at the center of the chest."],
+["Thorax","What does this anatomical term mean?","Vertebral",["backbone","spine","vertebral column"],"Backbone","This structure runs along the back."],
+["Abdomen","What does this anatomical term mean?","Abdominal",["abdomen","belly"],"Abdomen","This is the trunk region below the thorax."],
+["Abdomen","What does this anatomical term mean?","Gluteal",["buttocks","buttock"],"Buttocks","This is the posterior hip region."],
+["Abdomen","What does this anatomical term mean?","Inguinal",["bend of hip","groin"],"Bend of hip","This is where the lower abdomen meets the thigh."],
+["Abdomen","What does this anatomical term mean?","Lumbar",["lower back"],"Lower back","Think of the back region between the ribs and pelvis."],
+["Abdomen","What does this anatomical term mean?","Pelvic",["area between hipbones","pelvis"],"Area between hipbones","This region is associated with the hip bones."],
+["Abdomen","What does this anatomical term mean?","Perineal",["area between anus and external genitalia","perineum"],"Area between anus and external genitalia","This is a region of the pelvic floor."],
+["Abdomen","What does this anatomical term mean?","Pubic",["genitals","pubis"],"Genitals","This term refers to the anterior pelvic region."],
+["Abdomen","What does this anatomical term mean?","Sacral",["end of vertebral column","sacrum"],"End of vertebral column","Think of the base of the spine."],
+["Upper extremity","What does this anatomical term mean?","Antebrachial",["forearm"],"Forearm","This part of the upper limb lies between elbow and wrist."],
+["Upper extremity","What does this anatomical term mean?","Antecubital",["inner elbow","front of elbow"],"Inner elbow","Think of the anterior side of a joint in the arm."],
+["Upper extremity","What does this anatomical term mean?","Brachial",["upper arm"],"Upper arm","This is the part between shoulder and elbow."],
+["Upper extremity","What does this anatomical term mean?","Carpal",["wrist"],"Wrist","This region connects the hand and forearm."],
+["Upper extremity","What does this anatomical term mean?","Cubital",["elbow"],"Elbow","This is the joint between upper arm and forearm."],
+["Upper extremity","What does this anatomical term mean?","Digital",["fingers","toes","fingers toes"],"Fingers / toes","These are the terminal parts of the limbs."],
+["Upper extremity","What does this anatomical term mean?","Manual",["hand"],"Hand","This is the part at the end of the upper limb."],
+["Upper extremity","What does this anatomical term mean?","Palmar",["palm"],"Palm","Think of the inside surface of the hand."],
+["Lower extremity","What does this anatomical term mean?","Crural",["shin","front of lower leg"],"Shin, front of lower leg","This is on the anterior lower limb."],
+["Lower extremity","What does this anatomical term mean?","Femoral",["thigh"],"Thigh","This region contains the femur."],
+["Lower extremity","What does this anatomical term mean?","Patellar",["front of knee","kneecap"],"Front of knee","This term is associated with the kneecap."],
+["Lower extremity","What does this anatomical term mean?","Pedal",["foot"],"Foot","This is the distal part of the lower limb."],
+["Lower extremity","What does this anatomical term mean?","Plantar",["arch of foot","sole of foot","sole"],"Arch of foot","Think of the underside of the foot."],
+["Lower extremity","What does this anatomical term mean?","Popliteal",["back of knee"],"Back of knee","This is the posterior side of the knee."],
+["Lower extremity","What does this anatomical term mean?","Sural",["calf","back of lower leg"],"Calf, back of lower leg","This is a posterior lower-leg region."],
+["Lower extremity","What does this anatomical term mean?","Tarsal",["ankle"],"Ankle","This region is near the foot and lower leg."],
+
+["Directional terms","What does this directional term describe?","Superior (cranial)",["toward the head","toward the upper part of the body","upper"],"Toward the head or upper part of the body","It describes a direction along the body's vertical axis."],
+["Directional terms","What does this directional term describe?","Inferior (caudal)",["away from the head","toward the lower part of the body","lower"],"Away from the head, toward the lower part of the body","It is the opposite of superior."],
+["Directional terms","What does this directional term describe?","Anterior (ventral)",["toward the front","front"],"Toward the front of the body","It refers to the body's front side."],
+["Directional terms","What does this directional term describe?","Posterior (dorsal)",["toward the back","back"],"Toward the back of the body","It refers to the body's rear side."],
+["Directional terms","What does this directional term describe?","Medial",["closer to the midline","toward the midline","toward the median plane"],"Closer to the midline of the body","Imagine a line dividing the body into right and left halves."],
+["Directional terms","What does this directional term describe?","Lateral",["farther from the midline","away from the midline","farther from the median plane"],"Farther from the midline of the body","It is the opposite of medial."],
+["Directional terms","What does this directional term describe?","Proximal",["closer to the point of attachment","near the point of attachment","closer to the origin","near to a reference point"],"Closer to the point of attachment or origin","This term is commonly used when describing limbs."],
+["Directional terms","What does this directional term describe?","Distal",["farther from the point of attachment","away from the point of attachment","farther from the origin","away from a reference point"],"Farther from the point of attachment or origin","It is the opposite of proximal."],
+["Directional terms","What does this directional term describe?","Superficial",["closer to the surface","near the surface"],"Closer to the surface of the body","Think about the outermost level of the body."],
+["Directional terms","What does this directional term describe?","Deep",["farther from the surface","away from the surface"],"Farther from the surface of the body","It is the opposite of superficial."],
+
+["Body planes","Describe this body plane.","Median (midsagittal) plane",["divides body into equal right and left halves","equal right and left halves","divides into equal right and left"],"A vertical plane dividing the body into equal right and left halves","Think about symmetry between the two sides."],
+["Body planes","Describe this body plane.","Sagittal (parasagittal) planes",["vertical planes parallel to median plane","divides body into unequal right and left parts","unequal right and left parts"],"Vertical planes parallel to the median plane, dividing the body into unequal right and left parts","This plane family also separates right and left portions."],
+["Body planes","Describe this body plane.","Frontal (coronal) planes",["divides body into front and back","dividing body into anterior and posterior parts","front and back sections","anterior and posterior"],"Vertical planes dividing the body into front (anterior) and back (posterior) sections","Imagine separating the front from the back."],
+["Body planes","Describe this body plane.","Transverse (horizontal or axial) planes",["divides body into upper and lower parts","upper and lower parts","superior and inferior parts"],"Planes perpendicular to sagittal and frontal planes, dividing the body into upper (superior) and lower (inferior) parts","Imagine a horizontal slice across the body."],
+["Anatomical reference","According to the notes, whose right or left is used?","Important right/left rule",["the patient's right or left","patients right or left","patient right or left"],"The patient's right or left, not the observer's","Use the person's own anatomical perspective."],
+
+["Body cavities","What does this cavity contain or relate to?","Cranial cavity",["brain","contains the brain"],"Contains the brain; formed by cranial bones","Think of the protective space inside the skull."],
+["Body cavities","What does this cavity contain or relate to?","Vertebral canal",["spinal cord and beginnings of spinal nerves","spinal cord","contains spinal cord and beginnings of spinal nerves"],"Contains the spinal cord and the beginnings of spinal nerves","It follows the vertebral column."],
+["Body cavities","What does this cavity contain or relate to?","Thoracic cavity",["chest cavity","pleural and pericardial cavities and mediastinum","chest"],"Chest cavity; contains pleural and pericardial cavities and mediastinum","This cavity is in the thorax."],
+["Body cavities","What does this cavity surround?","Pleural cavity",["a lung","each surrounds a lung","surrounds a lung"],"Each pleural cavity surrounds a lung","Think of the paired organs used for breathing."],
+["Body cavities","What does this cavity surround?","Pericardial cavity",["heart","surrounds the heart"],"Surrounds the heart","This cavity is associated with the cardiovascular organ."],
+["Body cavities","What is this anatomical region?","Mediastinum",["central portion of thoracic cavity between medial walls of pleural cavities","central portion of thoracic cavity","region between pleural cavities"],"Central region of the thoracic cavity between the medial walls of the pleural cavities; contains structures such as the heart, thymus, esophagus, trachea, and large blood vessels","It is centrally located within the chest."],
+["Body cavities","How is this cavity subdivided?","Abdominopelvic cavity",["abdominal and pelvic cavities","subdivided into abdominal and pelvic"],"Subdivided into abdominal and pelvic cavities","Its name combines two lower trunk regions."],
+["Body cavities","Name some organs found in this cavity.","Abdominal cavity",["stomach spleen liver gallbladder small intestine most of large intestine","stomach liver spleen gallbladder intestines","stomach, spleen, liver, gallbladder, small intestine, and most of large intestine"],"Contains the stomach, spleen, liver, gallbladder, small intestine, and most of the large intestine; its serous membrane is the peritoneum","Think of organs involved in digestion."],
+["Body cavities","Name some organs found in this cavity.","Pelvic cavity",["urinary bladder portions of large intestine internal organs of reproduction","urinary bladder and reproductive organs","bladder and reproductive organs"],"Contains the urinary bladder, portions of the large intestine, and internal organs of reproduction","Think of organs located within the pelvis."],
+
+["Terms of movement","What does this movement mean?","Abduction",["movement away from a central reference point","away from a central reference point","away"],"Movement away from a central reference point","It moves a body part farther from the center."],
+["Terms of movement","What does this movement mean?","Adduction",["movement toward a central reference point","toward a central reference point","toward"],"Movement toward a central reference point; opposite of abduction","It brings a body part closer to the center."],
+["Terms of movement","What does this movement mean?","Lateral rotation",["turning a bone or limb around its long axis laterally","away from the midline","rotating away from midline"],"Turning a bone or limb around its long axis laterally or away from the midline","The movement rotates outward."],
+["Terms of movement","What does this movement mean?","Medial rotation",["turning medially toward the midline","toward the midline","opposite of lateral rotation"],"Turning medially toward the midline; opposite of lateral rotation","The movement rotates inward."],
+["Terms of movement","What does this movement mean?","Flexion",["decreases the joint angle","decreasing the joint angle","bending a joint"],"Usually a movement that decreases the joint's angle","Think of bending a joint."],
+["Terms of movement","What does this movement mean?","Extension",["increases the joint angle","increasing the joint angle","straightening a joint"],"Usually a movement that increases the joint's angle; opposite of flexion","Think of straightening a joint."],
+["Terms of movement","What does this movement mean?","Elevation",["lifting superiorly","lifting upward","shrugging shoulders"],"Lifting superiorly, as in shrugging your shoulders","The body part moves upward."],
+["Terms of movement","What does this movement mean?","Depression",["movement of a portion of the body inferiorly","moving downward","lowering"],"Movement of a portion of the body inferiorly","It is the opposite direction of elevation."],
+["Terms of movement","What does this movement mean?","Pronation",["rotation of radius about ulna causing palm to face posteriorly","palm faces posteriorly","palm faces downward"],"Rotation of the radius about the ulna causing the palm to face posteriorly (or inferiorly if the hand is held forward)","Think about rotating the forearm so the palm turns down/back."],
+["Terms of movement","What does this movement mean?","Supination",["palm faces anteriorly","palm faces upward","opposite of pronation"],"Opposite of pronation; causes the palm to face anteriorly or superiorly","Think of holding a bowl in your palm."],
+["Terms of movement","What does this movement mean?","Circumduction",["movement that circumscribes a circle or cone about a joint","circle or cone about a joint","circular movement"],"Movement in space that circumscribes a circle or cone about a joint","The distal end traces a circular path."],
+["Terms of movement","What does this movement mean?","Dorsiflexion",["lifting the foot at the ankle","lifting foot upward at ankle"],"Lifting the foot at the ankle joint","Bring the top of the foot toward the shin."],
+["Terms of movement","What does this movement mean?","Plantarflexion",["downward movement of foot at ankle","pointing toes downward","depression of foot at ankle"],"Downward movement or depression of the foot at the ankle","Think of pressing a pedal with your toes."],
+["Terms of movement","What does this movement mean?","Eversion",["sole of foot laterally","sole moves laterally","turning sole outward"],"Movement of the sole of the foot laterally","The sole turns away from the midline."],
+["Terms of movement","What does this movement mean?","Inversion",["sole of foot medially","sole moves medially","turning sole inward"],"Movement of the sole of the foot medially","The sole turns toward the midline."],
+["Terms of movement","What does this movement mean?","Retraction",["posterior displacement without change in angular movement","posterior displacement"],"Posterior displacement of a portion of the body without a change in angular movement","Think of moving a body part backward."],
+["Terms of movement","What does this movement mean?","Protraction",["anterior displacement without change in angular movement","anterior displacement"],"Anterior displacement of a portion of the body without a change in angular movement","Think of moving a body part forward."],
+
+["Eleven body systems","What is the main function of this system?","Integumentary system",["external support and protection","protection of body","maintains body temperature","protection and temperature regulation"],"External support and protection of the body; helps maintain body temperature","Think of the body's outer covering."],
+["Eleven body systems","What is the main function of this system?","Skeletal system",["internal support and protection","body movement","production of blood cells","support protection and blood cell production"],"Internal support and protection; body movement; production of blood cells","Think of bones and the body's framework."],
+["Eleven body systems","What is the main function of this system?","Muscular system",["body movement","production of heat","maintains body temperature","movement and heat production"],"Body movement; production of heat that maintains body temperature","Think of muscles contracting."],
+["Eleven body systems","What is the main function of this system?","Nervous system",["regulatory centers for control of all body systems","learning and memory","control of body systems learning and memory"],"Regulatory centers for control of all body systems; learning and memory","Think of rapid communication and control."],
+["Eleven body systems","What is the main function of this system?","Endocrine system",["secretion of hormones","hormones for chemical regulation","chemical regulation of all body systems"],"Secretion of hormones for chemical regulation of all body systems","Think of glands and chemical messengers."],
+["Eleven body systems","What is the main function of this system?","Respiratory system",["gas exchange","oxygen and carbon dioxide","exchange of oxygen and carbon dioxide","helps maintain ph of blood"],"Takes blood of carbon dioxide and supplies it with oxygen; helps maintain blood pH","Think of breathing and gas exchange."],
+["Eleven body systems","What is the main function of this system?","Cardiovascular system",["transport of nutrients to body cells","transport of wastes away from cells","transports nutrients and wastes","transport nutrients and wastes"],"Transports nutrients to body cells and transports wastes away from cells","Think of the heart and blood vessels."],
+["Eleven body systems","What is the main function of this system?","Lymphatic system / immunity",["drainage of tissue fluid","purifies tissue fluid","keeps tissue free of pathogens","drainage and purification of tissue fluid"],"Drains tissue fluid, purifies tissue fluid, and keeps it free of pathogens","Think of fluid return and defense."],
+["Eleven body systems","What is the main function of this system?","Digestive system",["breakdown of food","absorption of nutrients into blood","breakdown and absorption of food"],"Breakdown of food and absorption of nutrients into blood","Think of processing what you eat."],
+["Eleven body systems","What is the main function of this system?","Urinary system",["maintenance of volume and chemical composition of blood","maintains blood volume","chemical composition of blood"],"Maintenance of volume and chemical composition of blood","Think of the kidneys filtering blood."],
+["Eleven body systems","What is the main function of this system?","Reproductive system",["production of sperm and egg","transfer of sperm to female system","where development occurs","production of sperm and egg and development"],"Production of sperm and egg; transfer of sperm to female system where development occurs","Think of reproduction and development."]
+];
+
+let index=0, checked=false, score=0, records=[];
+const $=id=>document.getElementById(id);
+const card=$("card"), category=$("category"), prompt=$("prompt"), term=$("term"), answer=$("answer"), feedback=$("feedback"), counter=$("counter"), progress=$("progress"), submit=$("submit"), skip=$("skip"), hintBtn=$("hintBtn"), hintText=$("hintText");
+const norm=s=>s.toLowerCase().replace(/[.,!?;:()]/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+function matches(value, accepted){const v=norm(value);return accepted.some(a=>{const n=norm(a);return v===n || (v.length>5 && n.length>5 && (v.includes(n)||n.includes(v)));});}
+function render(){
+ if(index>=cards.length){finish();return}
+ const c=cards[index]; category.textContent=c[0];prompt.textContent=c[1];term.textContent=c[2];answer.value="";answer.disabled=false;answer.placeholder="Type your answer...";feedback.textContent="";card.className="card";checked=false;
+ counter.textContent=`${String(index+1).padStart(2,"0")} / ${cards.length}`;progress.style.width=`${index/cards.length*100}%`;submit.textContent="Check answer ↵";
+ hintText.textContent="";hintText.classList.remove("show");hintBtn.style.visibility="visible";answer.focus();
+}
+function check(){
+ if(checked){index++;render();return}
+ const value=answer.value.trim();if(!value){feedback.textContent="Please type an answer first.";answer.focus();return}
+ const c=cards[index],ok=matches(value,c[3]);checked=true;answer.disabled=true;
+ records.push({category:c[0],question:c[2],given:value,correct:c[4],ok,skipped:false});if(ok)score++;
+ card.classList.add(ok?"correct":"wrong");feedback.textContent=ok?"✓ Correct!":"✕ Not quite. Correct answer: "+c[4];
+ submit.textContent=index===cards.length-1?"See review →":"Next card →";hintBtn.style.visibility="hidden";hintText.classList.remove("show");
+}
+function skipCard(){if(checked){index++;render();return}const c=cards[index];records.push({category:c[0],question:c[2],given:"— Skipped —",correct:c[4],ok:false,skipped:true});index++;render();}
+function finish(){
+ progress.style.width="100%";counter.textContent=`${cards.length} / ${cards.length}`;
+ const pct=Math.round(score/cards.length*100);
+ card.className="card summary";
+ card.innerHTML=`<h2>Quiz complete!</h2><p class="muted">Your final score</p><div class="score">${score} / ${cards.length}</div><p><strong>${pct}% correct</strong> · ${cards.length-score} to review</p><div class="review"><h3>Answer review</h3><div class="review-list" id="reviewList"></div></div><div class="summary-actions"><button class="primary" id="restart">Try again ↻</button></div>`;
+ $("reviewList").innerHTML=records.map((r,i)=>`<div class="review-item"><strong>${i+1}. ${escapeHtml(r.question)} <span class="tag ${r.ok?"good":"bad"}">${r.skipped?"SKIPPED":r.ok?"CORRECT":"INCORRECT"}</span></strong><span class="muted">${escapeHtml(r.category)}</span><br>Your answer: ${escapeHtml(r.given)}<br><strong>Correct answer: ${escapeHtml(r.correct)}</strong></div>`).join("");
+ $("restart").addEventListener("click",()=>{index=0;score=0;records=[];location.reload();});
+ $("hintBtn").style.visibility="hidden";$("hintText").classList.remove("show");document.querySelector(".actions").style.display="none";document.querySelector(".hint").textContent="Review your answers above, then try again to improve your score.";
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+submit.addEventListener("click",check);skip.addEventListener("click",skipCard);
+answer.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();check();}});
+hintBtn.addEventListener("click",()=>{hintText.textContent=cards[index][5];hintText.classList.toggle("show");});
+render();
+</script></body></html>
