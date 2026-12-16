@@ -128,22 +128,44 @@ const cards = [
 let index=0, checked=false, checking=false, score=0, records=[];
 const $=id=>document.getElementById(id);
 const card=$("card"), category=$("category"), prompt=$("prompt"), term=$("term"), answer=$("answer"), feedback=$("feedback"), counter=$("counter"), progress=$("progress"), submit=$("submit"), skip=$("skip"), hintBtn=$("hintBtn"), hintText=$("hintText");
-const norm=s=>s.toLowerCase().replace(/[.,!?;:()]/g," ").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+// Compact form treats spacing/punctuation differences as equivalent: "fore head" == "forehead".
+const compact=s=>norm(s).replace(/\s/g,"");
 // Normalize common equivalent forms before checking the answer.
-const synonyms={genitalia:"genital",genitals:"genital",genitals:"genital",hipbones:"hipbone",buttocks:"buttock",eyes:"eye",ribs:"rib",toes:"toe",fingers:"finger",knees:"knee",bones:"bone",muscles:"muscle",vessels:"vessel",organs:"organ"};
+const synonyms={genitalia:"genital",genitals:"genital",hipbones:"hipbone",buttocks:"buttock",eyes:"eye",ribs:"rib",toes:"toe",fingers:"finger",knees:"knee",bones:"bone",muscles:"muscle",vessels:"vessel",organs:"organ"};
 const ignored=new Set(["a","an","the","of","to","and","or","is","are","in","on","at","for","from","with","by","this","that","part","body","your"]);
 function tokens(s){return norm(s).split(" ").filter(w=>w&&!ignored.has(w)).map(w=>synonyms[w]||w);}
+
+// Levenshtein distance allows small spelling mistakes, e.g. "nosw" -> "nose".
+function levenshtein(a,b){
+ const prev=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){
+  let diagonal=prev[0]; prev[0]=i;
+  for(let j=1;j<=b.length;j++){
+   const above=prev[j];
+   prev[j]=Math.min(prev[j]+1,prev[j-1]+1,diagonal+(a[i-1]===b[j-1]?0:1));
+   diagonal=above;
+  }
+ }
+ return prev[b.length];
+}
+function closeWord(a,b){
+ if(a===b)return true;
+ // Avoid fuzzy-matching very short words; one typo is allowed for normal anatomy terms.
+ if(Math.min(a.length,b.length)<4)return false;
+ const limit=Math.max(a.length,b.length)<=8?1:2;
+ return levenshtein(a,b)<=limit;
+}
 function matches(value, accepted){
  const v=norm(value); if(!v)return false;
  return accepted.some(a=>{
-  const n=norm(a); if(v===n || (v.length>5 && n.length>5 && (v.includes(n)||n.includes(v))))return true;
+  const n=norm(a);
+  if(v===n || compact(value)===compact(a))return true;
   const vt=tokens(value), nt=tokens(a); if(!vt.length||!nt.length)return false;
-  const set=new Set(vt);
-  // A one-word answer key may appear inside a longer but still valid answer,
-  // e.g. "skull/head" contains the accepted anatomical meaning "head".
-  if(nt.length===1 && set.has(nt[0])) return true;
-  const overlap=nt.filter(w=>set.has(w)).length;
-  // Allow natural wording differences while requiring most key concepts from the answer key.
+  // A one-word answer key may appear inside a longer valid answer.
+  if(nt.length===1 && vt.some(w=>closeWord(w,nt[0]))) return true;
+  // Match each important answer-key concept against a user token, allowing light typos.
+  const overlap=nt.filter(w=>vt.some(userWord=>closeWord(userWord,w))).length;
   const coverage=overlap/nt.length;
   return nt.length>=2 && coverage>=0.75;
  });
